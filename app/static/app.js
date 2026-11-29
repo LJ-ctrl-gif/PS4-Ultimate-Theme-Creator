@@ -1448,8 +1448,13 @@ async function exportThemeSource() {
   }
 }
 
+let ps4FtpBrowsing = false;
+
 async function browsePs4Ftp() {
+  if (ps4FtpBrowsing) return;
+  ps4FtpBrowsing = true;
   const button = $("ps4-ftp-browse");
+  const upButton = $("ps4-ftp-up");
   const status = $("ps4-ftp-status");
   const list = $("ps4-ftp-list");
   const form = new FormData();
@@ -1457,6 +1462,8 @@ async function browsePs4Ftp() {
   form.append("port", "2121");
   form.append("path", $("ps4-ftp-path").value.trim() || "/");
   button.disabled = true;
+  upButton.disabled = true;
+  list.setAttribute("aria-busy", "true");
   status.textContent = "Connecting to GoldHEN FTP…";
   list.replaceChildren();
   try {
@@ -1574,7 +1581,10 @@ async function browsePs4Ftp() {
     status.textContent = "FTP connection failed";
     list.textContent = err.message;
   } finally {
+    ps4FtpBrowsing = false;
     button.disabled = false;
+    upButton.disabled = false;
+    list.removeAttribute("aria-busy");
   }
 }
 
