@@ -74,6 +74,19 @@ class Ps4FtpUiTests(unittest.TestCase):
         self.assertIn('sfxRow.querySelector(".sfx-clear").hidden = false', js)
 
 
+    def test_browser_prevents_overlapping_requests_and_restores_controls(self):
+        js = (ROOT / "app/static/app.js").read_text(encoding="utf-8")
+        start = js.index("let ps4FtpBrowsing = false;")
+        end = js.index("\nasync function packageBuild()", start)
+        browser = js[start:end]
+        self.assertIn("if (ps4FtpBrowsing) return;", browser)
+        self.assertIn("ps4FtpBrowsing = true;", browser)
+        self.assertIn('upButton.disabled = true;', browser)
+        self.assertIn('list.setAttribute("aria-busy", "true")', browser)
+        self.assertIn("ps4FtpBrowsing = false;", browser)
+        self.assertIn("upButton.disabled = false;", browser)
+        self.assertIn('list.removeAttribute("aria-busy")', browser)
+
     def test_mobile_ftp_controls_have_touch_sized_targets(self):
         css = (ROOT / "app/static/style.css").read_text(encoding="utf-8")
         self.assertIn("#ps4-ftp-card input", css)
