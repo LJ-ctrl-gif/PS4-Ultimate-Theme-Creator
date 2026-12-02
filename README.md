@@ -191,6 +191,15 @@ still requires a supported, authorized packaging environment.
 
 ## BLACK VOID preset import
 
+Generate the 23-slot black/silver artwork bundle locally (Pillow is the only extra dependency):
+
+```bash
+python -m pip install Pillow
+python tools/generate_black_void_preset.py
+```
+
+The script writes `BLACK-VOID-theme-assets.zip` in the repository root. It includes the required PS4 image dimensions and a SHA-256 manifest. The generated icons use a restrained silver monogram style; replace individual slots in the editor if you want custom pictograms. To make the theme dynamic, also upload a video or GIF in the Background tab and export it through the existing RAF workflow—the preset ZIP itself contains still images only.
+
 The generated `BLACK-VOID-theme-assets.zip` can be imported into a running
 local builder without uploading the 23 images individually. Send the ZIP to
 `POST /api/preset/black-void/import` as multipart field `file`. The endpoint
