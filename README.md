@@ -131,6 +131,23 @@ The app itself can still be used for artwork preparation and ZIP export when
 the packaging tools are absent.
 ---
 
+## BLACK VOID Ultimate boot presentation
+
+The editor header links to a standalone **BLACK VOID Boot Studio** at
+`/static/black-void-boot-studio.html`. It provides a black-and-silver animated
+intro preview, editable logo text, and local audio audition with a volume
+control. Selected audio stays in the browser; it is not uploaded or added to a
+theme package by this preview page.
+
+This is a presentation preview, **not a custom PS4 firmware boot screen**.
+Standard PS4 themes do not expose a supported way to replace the console's
+firmware startup animation or add a separate startup-audio event. The
+installable theme remains limited to the console's supported theme features:
+the animated `scene/background.raf/` background, `sound/bgm_home.at9` menu
+music, and the three configured interface effects
+(`se_decide.vag`, `se_cursor.vag`, `se_cancel.vag`). Use the existing
+Background and Sounds tabs to prepare those package assets.
+
 ## What it makes
 
 | Tab | What it customises | Slots |
@@ -173,6 +190,15 @@ package metadata or the proprietary publishing output. Installing a theme
 still requires a supported, authorized packaging environment.
 
 ## BLACK VOID preset import
+
+Generate the 23-slot black/silver artwork bundle locally (Pillow is the only extra dependency):
+
+```bash
+python -m pip install Pillow
+python tools/generate_black_void_preset.py
+```
+
+The script writes `BLACK-VOID-theme-assets.zip` in the repository root. It includes the required PS4 image dimensions and a SHA-256 manifest. The generated icons use a restrained silver monogram style; replace individual slots in the editor if you want custom pictograms. To make the theme dynamic, also upload a video or GIF in the Background tab and export it through the existing RAF workflow—the preset ZIP itself contains still images only.
 
 The generated `BLACK-VOID-theme-assets.zip` can be imported into a running
 local builder without uploading the 23 images individually. Send the ZIP to

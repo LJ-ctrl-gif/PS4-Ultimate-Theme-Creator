@@ -1078,3 +1078,31 @@ input[type=range]:disabled { opacity: .45; cursor: default; }
     gap: 10px;
   }
 }
+
+
+/* Android multi-asset queue */
+.asset-manager { margin-bottom: 22px; border-color: var(--accent); }
+.asset-manager-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+.asset-pickers { display:flex; flex-wrap:wrap; gap:9px; margin:14px 0 10px; }
+.asset-picker { cursor:pointer; }
+.asset-queue-summary { color:var(--txt-dim); font-size:13px; margin:12px 0 8px; }
+.asset-queue { display:grid; gap:8px; }
+.asset-queue-item {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,1.15fr);
+  align-items:center; gap:12px; padding:11px 12px;
+  border:1px solid var(--line-soft); border-radius:10px; background:var(--bg-sunken);
+}
+.asset-queue-info { min-width:0; }
+.asset-queue-name { font-weight:600; overflow-wrap:anywhere; }
+.asset-queue-meta { color:var(--txt-dim); font-size:12px; margin-top:3px; overflow-wrap:anywhere; }
+.asset-queue-controls { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:7px; }
+.asset-target { min-width:0; width:100%; }
+@media (max-width:720px) {
+  .asset-manager-head { flex-direction:column; }
+  .asset-manager-head > button { width:100%; }
+  .asset-pickers { display:grid; grid-template-columns:1fr; }
+  .asset-picker { width:100%; justify-content:center; }
+  .asset-queue-item { grid-template-columns:minmax(0,1fr); gap:9px; }
+  .asset-queue-controls { grid-template-columns:minmax(0,1fr) auto auto; }
+  .asset-queue-controls .btn { padding:8px 10px; }
+}
