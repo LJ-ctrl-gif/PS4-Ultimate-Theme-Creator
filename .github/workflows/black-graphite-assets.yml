@@ -38,7 +38,7 @@ jobs:
           assert len(icons) == 19, f"Expected 19 canonical icons, found {len(icons)}"
           for path in [root / "wallpaper_home.png", *icons]:
               data = path.read_bytes()
-              assert data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"Invalid PNG: {path}"
+              assert data.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG: {path}"
           print(f"Validated {len(required)} core assets and {len(icons)} icons.")
           PY
           ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of default=noprint_wrappers=1 presets/black-graphite/generated/black_graphite_loop.mp4
