@@ -338,3 +338,11 @@ cover the packaging binaries, which are proprietary Sony software and are not
 distributed here.
 
 Tool by [Imxnxl](https://github.com/Imxnxl).
+
+## ORBIT THEME STUDIO Android app
+
+The `android_app/` folder contains the native Flutter companion workspace. It supports offline project creation, local image/audio/file imports, image previews, audio playback, and ZIP backup/restore. It can also connect to the existing local FastAPI theme engine for the full PS4 theme editing and validation workflow.
+
+See [the Android app guide](android_app/README.md). GitHub Actions builds a release APK on relevant pushes, pull requests, or manual workflow dispatch. The APK is published as a workflow artifact, not committed to the repository.
+
+The native offline preview is an asset preview, not an exact PS4 simulator. Android does not bundle the Python/FFmpeg backend or proprietary PS4 publishing tools. The existing engine's authorized packaging requirements still apply.
