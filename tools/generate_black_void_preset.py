@@ -24,7 +24,7 @@ FUNCTIONS = ["community", "event", "friend", "message", "notification", "party",
 CONTENTS = ["browser", "disc", "discoverlay", "folder", "gallery", "library", "livefromps", "shareplay", "tvvideo", "usbmusic"]
 LABELS = {
     "community":"C", "event":"E", "friend":"F", "message":"M", "notification":"N",
-    "party":"P", "power":"⏻", "setting":"S", "trophy":"T",
+    "party":"P", "power":"P", "setting":"S", "trophy":"T",
     "browser":"B", "disc":"D", "discoverlay":"D", "folder":"F", "gallery":"G",
     "library":"L", "livefromps":"L", "shareplay":"S", "tvvideo":"T", "usbmusic":"U",
 }
