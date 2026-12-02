@@ -1,5 +1,6 @@
 """Tests for safe, read-only PS4 FTP browsing validation."""
 import unittest
+import socket
 from unittest.mock import patch
 
 from app import ps4_ftp
@@ -108,6 +109,44 @@ class Ps4FtpValidationTests(unittest.TestCase):
         with patch("app.ps4_ftp.ftplib.FTP", return_value=FakeFtp()):
             with self.assertRaisesRegex(ValueError, "empty"):
                 ps4_ftp.download_media("192.168.1.23", 2121, "/user/data/empty.png")
+
+
+    def test_browse_reports_refused_connection_clearly(self):
+        class RefusedFtp:
+            def connect(self, *args, **kwargs):
+                raise ConnectionRefusedError()
+
+            def quit(self):
+                pass
+
+        with patch("app.ps4_ftp.ftplib.FTP", return_value=RefusedFtp()):
+            with self.assertRaisesRegex(ValueError, "Enable GoldHEN FTP"):
+                ps4_ftp.list_media("192.168.1.23")
+
+    def test_browse_reports_connection_timeout_clearly(self):
+        class TimeoutFtp:
+            def connect(self, *args, **kwargs):
+                raise socket.timeout()
+
+            def quit(self):
+                pass
+
+        with patch("app.ps4_ftp.ftplib.FTP", return_value=TimeoutFtp()):
+            with self.assertRaisesRegex(ValueError, "timed out"):
+                ps4_ftp.list_media("192.168.1.23")
+
+    def test_download_reports_network_unreachable_clearly(self):
+        class UnreachableFtp:
+            def connect(self, *args, **kwargs):
+                raise OSError("private internal detail")
+
+            def quit(self):
+                pass
+
+        with patch("app.ps4_ftp.ftplib.FTP", return_value=UnreachableFtp()):
+            with self.assertRaisesRegex(ValueError, "local network") as caught:
+                ps4_ftp.download_media("192.168.1.23", 2121, "/user/data/photo.png")
+        self.assertNotIn("private internal detail", str(caught.exception))
 
 
 if __name__ == "__main__":
