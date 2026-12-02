@@ -1,13 +1,17 @@
 name: orbit_theme_studio
-description: ORBIT THEME STUDIO Android companion for the PS4 Ultimate Theme Creator.
+description: ORBIT THEME STUDIO Android workspace for PS4 theme projects.
 publish_to: "none"
-version: 1.0.0+1
+version: 1.1.0+2
 environment:
   sdk: ">=3.4.0 <4.0.0"
 dependencies:
   flutter:
     sdk: flutter
   webview_flutter: ^4.10.0
+  file_picker: ^8.1.7
+  path_provider: ^2.1.5
+  audioplayers: ^6.1.0
+  archive: ^4.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
