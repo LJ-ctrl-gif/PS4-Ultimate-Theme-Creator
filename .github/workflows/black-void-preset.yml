@@ -44,7 +44,7 @@ jobs:
               for name in pngs:
                   data = archive.read(name)
                   assert hashlib.sha256(data).hexdigest() == manifest[name], f"checksum mismatch: {name}"
-                  assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", f"invalid PNG: {name}"
+                  assert data[:8].hex() == "89504e470d0a1a0a", f"invalid PNG: {name}"
                   width, height = struct.unpack(">II", data[16:24])
                   expected = (1920, 1080) if name.endswith(("homescreen.png", "functionscreen.png")) else None
                   if name.endswith("preview.png"):
