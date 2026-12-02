@@ -131,6 +131,23 @@ The app itself can still be used for artwork preparation and ZIP export when
 the packaging tools are absent.
 ---
 
+## BLACK VOID Ultimate boot presentation
+
+The editor header links to a standalone **BLACK VOID Boot Studio** at
+`/static/black-void-boot-studio.html`. It provides a black-and-silver animated
+intro preview, editable logo text, and local audio audition with a volume
+control. Selected audio stays in the browser; it is not uploaded or added to a
+theme package by this preview page.
+
+This is a presentation preview, **not a custom PS4 firmware boot screen**.
+Standard PS4 themes do not expose a supported way to replace the console's
+firmware startup animation or add a separate startup-audio event. The
+installable theme remains limited to the console's supported theme features:
+the animated `scene/background.raf/` background, `sound/bgm_home.at9` menu
+music, and the three configured interface effects
+(`se_decide.vag`, `se_cursor.vag`, `se_cancel.vag`). Use the existing
+Background and Sounds tabs to prepare those package assets.
+
 ## What it makes
 
 | Tab | What it customises | Slots |
