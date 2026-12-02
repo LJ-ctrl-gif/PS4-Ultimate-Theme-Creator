@@ -17,8 +17,15 @@ def validate_target(host: str, port: int, path: str) -> tuple[str, int, str]:
         address = ipaddress.ip_address(host.strip())
     except ValueError as exc:
         raise ValueError("Enter the PS4's numeric IP address.") from exc
-    if address.version != 4 or not address.is_private or address.is_loopback or address.is_link_local:
-        raise ValueError("FTP browsing is limited to a private IPv4 LAN address.")
+    # ipaddress.is_private also includes several special-purpose ranges.
+    # GoldHEN FTP is intended for a trusted home LAN, so allow RFC 1918 only.
+    private_lan_ranges = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+    )
+    if address.version != 4 or not any(address in network for network in private_lan_ranges):
+        raise ValueError("FTP browsing is limited to RFC 1918 private IPv4 LAN addresses.")
     if port != 2121:
         raise ValueError("GoldHEN FTP uses port 2121.")
     normalized = posixpath.normpath("/" + str(path or "/").lstrip("/"))
