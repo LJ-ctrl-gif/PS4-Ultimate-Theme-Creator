@@ -636,6 +636,182 @@ function clearSlot(slotId) {
   guardarSesion();
 }
 
+
+/* --- Android-friendly multi-asset queue ------------------------------- */
+const assetQueue = [];
+let assetQueueId = 0;
+let assetQueueBusy = false;
+
+function assetTargets(kind) {
+  if (kind === "image") {
+    return slots.catalog.map((spec) => ({ id: spec.id, label: lbl(spec.label) }));
+  }
+  return [
+    { id: "bgm", label: "Menu music · bgm_home.at9" },
+    ...sfx.catalog.filter((spec) => spec.convert)
+      .map((spec) => ({ id: spec.id, label: lbl(spec.label) })),
+  ];
+}
+
+function queueAssetFiles(fileList, kind) {
+  const files = Array.from(fileList || []);
+  for (const file of files) {
+    const targets = assetTargets(kind);
+    const lower = file.name.toLocaleLowerCase();
+    const preferred = kind === "audio" && /music|bgm|background/.test(lower)
+      ? "bgm"
+      : targets[0]?.id;
+    assetQueue.push({
+      id: ++assetQueueId, file, kind,
+      target: preferred || "",
+      status: "Ready",
+      busy: false,
+    });
+  }
+  renderAssetQueue();
+}
+
+function renderAssetQueue() {
+  const host = $("asset-queue");
+  if (!host) return;
+  host.replaceChildren();
+  const pending = assetQueue.filter((item) => item.status === "Ready" || item.status.startsWith("Failed"));
+  const done = assetQueue.filter((item) => item.status === "Uploaded").length;
+  $("asset-queue-summary").textContent =
+    `${assetQueue.length} file(s) · ${done} uploaded · ${pending.length} waiting`;
+  $("asset-upload-all").disabled = assetQueueBusy || pending.length === 0;
+  if (!assetQueue.length) {
+    const empty = document.createElement("p");
+    empty.className = "card-note";
+    empty.textContent = "Your selected files will appear here. Nothing uploads until you tap Upload.";
+    host.append(empty);
+    return;
+  }
+
+  for (const item of assetQueue) {
+    const row = document.createElement("div");
+    row.className = "asset-queue-item";
+    const info = document.createElement("div");
+    info.className = "asset-queue-info";
+    const name = document.createElement("div");
+    name.className = "asset-queue-name";
+    name.textContent = item.file.name;
+    const meta = document.createElement("div");
+    meta.className = "asset-queue-meta";
+    meta.textContent = `${item.kind === "image" ? "Image" : "Audio"} · ${fmtBytes(item.file.size)} · ${item.status}`;
+    info.append(name, meta);
+
+    const controls = document.createElement("div");
+    controls.className = "asset-queue-controls";
+    const target = document.createElement("select");
+    target.className = "select asset-target";
+    target.setAttribute("aria-label", `Destination for ${item.file.name}`);
+    for (const optionData of assetTargets(item.kind)) {
+      const option = document.createElement("option");
+      option.value = optionData.id;
+      option.textContent = optionData.label;
+      target.append(option);
+    }
+    target.value = item.target;
+    target.disabled = item.busy || item.status === "Uploaded";
+    target.addEventListener("change", () => { item.target = target.value; });
+    const upload = document.createElement("button");
+    upload.type = "button";
+    upload.className = "btn btn-ghost";
+    upload.textContent = item.status === "Uploaded" ? "Done" : item.busy ? "Uploading…" : "Upload";
+    upload.disabled = item.busy || item.status === "Uploaded" || !item.target;
+    upload.addEventListener("click", () => uploadQueuedAsset(item));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn-ghost";
+    remove.textContent = "Remove";
+    remove.disabled = item.busy;
+    remove.addEventListener("click", () => {
+      const index = assetQueue.findIndex((entry) => entry.id === item.id);
+      if (index >= 0) assetQueue.splice(index, 1);
+      renderAssetQueue();
+    });
+    controls.append(target, upload, remove);
+    row.append(info, controls);
+    host.append(row);
+  }
+}
+
+async function uploadQueuedAsset(item) {
+  if (!item || item.busy || item.status === "Uploaded") return;
+  if (!item.target) {
+    item.status = "Failed · choose a destination";
+    renderAssetQueue();
+    return;
+  }
+  item.busy = true;
+  item.status = "Uploading…";
+  renderAssetQueue();
+  try {
+    const fd = new FormData();
+    fd.append("file", item.file);
+    if (item.kind === "image") {
+      const result = await api(`/api/slot/${encodeURIComponent(item.target)}/upload`, {
+        method: "POST", body: fd,
+      });
+      slots.chosen[item.target] = result.job_id;
+      paintSlot(item.target, result.preview);
+      guardarSesion();
+    } else {
+      const result = await api(`/api/audio/${encodeURIComponent(item.target)}/upload`, {
+        method: "POST", body: fd,
+      });
+      if (item.target === "bgm") {
+        paintBgm(result);
+      } else {
+        sfx.chosen[item.target] = result.job_id;
+        const row = document.querySelector(`#sfx-rows .sfx-row[data-sfx-slot="${CSS.escape(item.target)}"]`);
+        if (row) {
+          const status = row.querySelector(".bgm-info");
+          status.textContent = `${result.name} → ${result.codec}, ${result.duration}s, ${fmtBytes(result.bytes)}`;
+          status.className = "bgm-info on";
+          row.querySelector(".sfx-clear").hidden = false;
+        }
+        guardarSesion();
+      }
+    }
+    item.status = "Uploaded";
+    await refreshWorkspace();
+  } catch (error) {
+    item.status = `Failed · ${error.message}`;
+  } finally {
+    item.busy = false;
+    renderAssetQueue();
+  }
+}
+
+async function uploadAllQueuedAssets() {
+  if (assetQueueBusy) return;
+  assetQueueBusy = true;
+  renderAssetQueue();
+  try {
+    for (const item of assetQueue) {
+      if (item.status !== "Uploaded") await uploadQueuedAsset(item);
+    }
+  } finally {
+    assetQueueBusy = false;
+    renderAssetQueue();
+  }
+}
+
+function bootAssetManager() {
+  $("asset-image-files").addEventListener("change", (event) => {
+    queueAssetFiles(event.target.files, "image");
+    event.target.value = "";
+  });
+  $("asset-audio-files").addEventListener("change", (event) => {
+    queueAssetFiles(event.target.files, "audio");
+    event.target.value = "";
+  });
+  $("asset-upload-all").addEventListener("click", uploadAllQueuedAssets);
+  renderAssetQueue();
+}
+
 /** Uploads the same image to every slot in a group. */
 async function bulkUpload(group, file) {
   const ids = slots.catalog.filter((s) => s.group === group).map((s) => s.id);
@@ -1849,6 +2025,7 @@ async function boot() {
   await bootSlots();
   describeBgmSupport();
   await bootSfx();
+  bootAssetManager();
   await bootPackage();
   refreshChecklist();
 
