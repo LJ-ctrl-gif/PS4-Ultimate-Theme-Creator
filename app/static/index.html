@@ -176,6 +176,28 @@
 
   <!-- ================= ICONOS ================= -->
   <section class="panel" id="panel-icons">
+    <div class="card asset-manager" id="asset-manager">
+      <div class="asset-manager-head">
+        <div>
+          <h2 class="card-title">MULTI-ASSET MANAGER</h2>
+          <p class="card-note">Choose multiple images or audio files, assign each one to a destination, then upload them in sequence.</p>
+        </div>
+        <button id="asset-upload-all" class="btn btn-primary" type="button">Upload queued</button>
+      </div>
+      <div class="asset-pickers">
+        <label class="btn btn-ghost asset-picker">Add multiple images
+          <input id="asset-image-files" type="file" accept="image/*" multiple hidden>
+        </label>
+        <label class="btn btn-ghost asset-picker">Add multiple audio files
+          <input id="asset-audio-files" type="file" accept="audio/*,.at9" multiple hidden>
+        </label>
+      </div>
+      <p class="card-note">Images are resized for the selected theme slot. Sound files are checked and converted according to the destination format. Menu music may require an ATRAC9 encoder.</p>
+      <div id="asset-queue-summary" class="asset-queue-summary" aria-live="polite">No files queued.</div>
+      <div id="asset-queue" class="asset-queue" aria-live="polite">
+        <p class="card-note">Your selected files will appear here. Nothing uploads until you tap Upload.</p>
+      </div>
+    </div>
     <div class="slot-toolbar">
       <label class="btn btn-ghost">
         <span data-i18n="icons.bulkFn"></span>
