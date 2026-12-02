@@ -58,8 +58,16 @@ class Ps4FtpValidationTests(unittest.TestCase):
         self.assertEqual(fake.command, "RETR /user/data/photo.png")
 
 
-    def test_rejects_loopback_link_local_and_ipv6(self):
-        for host in ("127.0.0.1", "169.254.1.2", "::1"):
+    def test_accepts_all_rfc1918_private_ranges(self):
+        for host in ("10.0.0.8", "172.16.0.8", "172.31.255.254", "192.168.1.23"):
+            with self.subTest(host=host):
+                self.assertEqual(ps4_ftp.validate_target(host, 2121, "/")[0], host)
+
+    def test_rejects_non_rfc1918_special_and_non_private_ranges(self):
+        for host in (
+            "127.0.0.1", "169.254.1.2", "192.0.2.1", "198.18.0.1",
+            "224.0.0.1", "0.0.0.0", "100.64.0.1", "::1",
+        ):
             with self.subTest(host=host), self.assertRaises(ValueError):
                 ps4_ftp.validate_target(host, 2121, "/")
 
