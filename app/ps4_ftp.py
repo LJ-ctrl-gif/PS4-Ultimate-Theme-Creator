@@ -4,12 +4,28 @@ from __future__ import annotations
 import ftplib
 import ipaddress
 import posixpath
+import socket
 
 MEDIA_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif", ".dds",
     ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".opus",
     ".wma", ".at9", ".vag", ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".gif", ".apng", ".wmv", ".flv",
 }
+
+
+def _connection_error_message(exc: BaseException, action: str) -> str:
+    """Return actionable, non-sensitive diagnostics for common FTP failures."""
+    if isinstance(exc, (socket.timeout, TimeoutError)):
+        return "GoldHEN FTP " + action + " timed out. Check that the PS4 is awake, FTP is enabled, and both devices are on the same Wi-Fi."
+    if isinstance(exc, ConnectionRefusedError):
+        return "The PS4 refused the FTP connection. Enable GoldHEN FTP and confirm that it is listening on port 2121."
+    if isinstance(exc, ftplib.error_perm):
+        return "GoldHEN FTP denied access to that folder or file. Try a folder the FTP account can read."
+    if isinstance(exc, (ftplib.error_temp, ftplib.error_reply, ftplib.error_proto)):
+        return "GoldHEN FTP returned an unexpected response while trying to " + action + ". Check the selected folder or file."
+    if isinstance(exc, OSError):
+        return "Could not reach the PS4 over the local network. Check its IP address, Wi-Fi connection, and port 2121."
+    return "Could not " + action + " through GoldHEN FTP. Check the PS4 IP, port 2121, and that FTP is enabled."
 
 
 def validate_target(host: str, port: int, path: str) -> tuple[str, int, str]:
@@ -61,8 +77,8 @@ def list_media(host: str, port: int = 2121, path: str = "/", timeout: float = 4.
             if is_dir or ext in MEDIA_EXTENSIONS:
                 entries.append({"name": name, "path": posixpath.join(path, name), "directory": is_dir, "media": ext in MEDIA_EXTENSIONS})
         return {"host": host, "port": port, "path": path, "entries": entries, "read_only": True}
-    except ftplib.all_errors as exc:
-        raise ValueError("Could not browse GoldHEN FTP. Check the PS4 IP, port 2121, and that FTP is enabled.") from exc
+    except (ftplib.all_errors + (OSError, TimeoutError)) as exc:
+        raise ValueError(_connection_error_message(exc, "browse")) from exc
     finally:
         try:
             ftp.quit()
@@ -96,8 +112,8 @@ def download_media(host: str, port: int, path: str, max_bytes: int = 512 * 1024 
         return name, b"".join(chunks)
     except ValueError:
         raise
-    except ftplib.all_errors as exc:
-        raise ValueError("Could not download that file from GoldHEN FTP. Check its path and FTP connection.") from exc
+    except (ftplib.all_errors + (OSError, TimeoutError)) as exc:
+        raise ValueError(_connection_error_message(exc, "download that file")) from exc
     finally:
         try:
             ftp.quit()
