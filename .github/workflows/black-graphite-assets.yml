@@ -1,0 +1,51 @@
+name: BLACK-GRAPHITE asset validation
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "presets/black-graphite/**"
+      - ".github/workflows/black-graphite-assets.yml"
+
+jobs:
+  generate-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - run: python -m pip install numpy
+      - name: Generate artwork and audio sources
+        run: python presets/black-graphite/generate_assets.py
+      - name: Validate generated assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import struct
+          root = Path("presets/black-graphite/generated")
+          required = [
+              "wallpaper_home.png", "wallpaper_function.png",
+              "wallpaper_variant_02.png", "wallpaper_variant_03.png",
+              "boot_concept.png", "black_graphite_loop.mp4",
+              "se_cursor.wav", "se_decide.wav", "se_cancel.wav",
+              "bgm_source_only.wav",
+          ]
+          missing = [name for name in required if not (root / name).is_file()]
+          assert not missing, f"Missing assets: {missing}"
+          icons = list((root / "function_icons").glob("*.png")) + list((root / "content_icons").glob("*.png"))
+          assert len(icons) == 19, f"Expected 19 canonical icons, found {len(icons)}"
+          for path in [root / "wallpaper_home.png", *icons]:
+              data = path.read_bytes()
+              assert data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), f"Invalid PNG: {path}"
+          print(f"Validated {len(required)} core assets and {len(icons)} icons.")
+          PY
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of default=noprint_wrappers=1 presets/black-graphite/generated/black_graphite_loop.mp4
+      - name: Upload generated source assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLACK-GRAPHITE-Dynamic-Source-Assets
+          path: presets/black-graphite/generated/
+          if-no-files-found: error
+          retention-days: 30
