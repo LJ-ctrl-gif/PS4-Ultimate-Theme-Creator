@@ -88,7 +88,7 @@ def circle(img, cx, cy, r, color, fill=False, thickness=3):
 def make_icon(path: Path, kind: str, size: int):
     img = np.zeros((size, size, 4), dtype=np.uint8)
     img[:, :, 3] = 0
-    c = (205, 211, 220, 255)
+    c = (205, 211, 220)
     mid = size // 2
     # Soft graphite tile with restrained silver outline.
     img[8:size-8, 8:size-8, :3] = (17, 18, 21)
