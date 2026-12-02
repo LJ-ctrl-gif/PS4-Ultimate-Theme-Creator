@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<title>BLACK VOID — Boot Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#050505;--panel:#101010;--line:#292929;--silver:#d7dce2;--muted:#888}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 38%,#191c20 0,#090a0b 42%,#030303 78%);color:#eee;font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{padding:24px clamp(18px,5vw,64px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px}
+h1{font-size:clamp(20px,4vw,30px);letter-spacing:.16em;margin:0;font-weight:650}header p{margin:6px 0 0;color:var(--muted);font-size:12px;letter-spacing:.12em}
+main{max-width:1120px;margin:auto;padding:28px 18px 64px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:18px}
+.panel{background:linear-gradient(145deg,#141414,#090909);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 18px 60px #0008}
+.screen{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#272b30 0,#0a0b0d 43%,#000 75%);display:grid;place-items:center;isolation:isolate}
+.screen:before,.screen:after{content:"";position:absolute;inset:-30%;z-index:-1;border:1px solid #aab4c022;border-radius:50%;transform:rotate(-18deg);animation:orbit 18s linear infinite}
+.screen:after{inset:-15% 15%;transform:rotate(48deg);animation-duration:26s;border-color:#fff2}
+@keyframes orbit{to{transform:rotate(342deg)}}
+.logo{font-size:clamp(48px,10vw,108px);font-weight:200;letter-spacing:.18em;color:#e9edf2;text-shadow:0 0 24px #dbe5f066,0 0 70px #aab7c044;animation:reveal 4s ease-in-out infinite}
+@keyframes reveal{0%,100%{opacity:.45;filter:blur(2px);transform:scale(.96)}45%,65%{opacity:1;filter:blur(0);transform:scale(1)}}
+.sub{position:absolute;bottom:10%;font-size:10px;letter-spacing:.32em;color:#9ba3ad;text-transform:uppercase}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.btn{border:1px solid #444;background:#171717;color:#eee;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}.btn.primary{background:#dce1e7;color:#080808;border-color:#dce1e7}.btn:focus-visible,input:focus-visible{outline:2px solid #e8edf4;outline-offset:3px}
+h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;color:#d9dee5}.field{margin:14px 0}.field label{display:block;font-size:13px;margin-bottom:7px;color:#c4c8ce}.field input[type=file]{width:100%;font-size:12px;color:#aaa}.field input[type=range]{width:100%;accent-color:#dce1e7}
+.hint{color:#9299a2;font-size:12px;line-height:1.6}.status{font-size:12px;color:#bfc7d0;min-height:18px;margin-top:10px}
+.notice{margin-top:18px;padding:14px 16px;border:1px solid #514a37;background:#17150f;border-radius:12px;color:#d8cfb4;font-size:12px;line-height:1.65}
+@media(max-width:760px){.layout{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div><h1>BLACK VOID</h1><p>ULTIMATE EDITION · BOOT PRESENTATION STUDIO</p></div><span class="hint">LOCAL PREVIEW</span></header>
+<main><div class="layout">
+<section class="panel">
+<div class="screen" id="screen" aria-label="Animated black and silver boot presentation preview"><div class="logo" id="logo">PS</div><div class="sub">BLACK VOID · SYSTEM READY</div></div>
+<div class="actions"><button class="btn primary" id="play">Play intro</button><button class="btn" id="stop">Stop</button><button class="btn" id="sound">Preview audio</button></div>
+<p class="status" id="status" role="status">Preview ready. Select an audio file to audition your intro sound.</p>
+</section>
+<aside class="panel">
+<h2>Presentation controls</h2>
+<div class="field"><label for="mark">Logo text</label><input id="mark" maxlength="8" value="PS" aria-label="Logo text" style="width:100%;background:#090909;border:1px solid #444;border-radius:8px;padding:10px;color:#eee"></div>
+<div class="field"><label for="audio">Intro audio (local preview only)</label><input id="audio" type="file" accept="audio/*"></div>
+<div class="field"><label for="volume">Preview volume <output id="volout">70%</output></label><input id="volume" type="range" min="0" max="100" value="70"></div>
+<p class="hint">Use a short, original sound effect or music clip that you have permission to use. Audio is previewed in this browser and is not uploaded.</p>
+<div class="notice"><strong>Console compatibility:</strong> this page is a visual/audio concept preview, not a replacement for the PS4 firmware boot animation. Standard PS4 themes can package the supported animated background, menu music and the three supported interface effects; they cannot install a custom firmware startup screen or add a separate startup-audio event.</div>
+</aside></div></main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);let audio=null,url=null,timer=null;
+ $('mark').addEventListener('input',()=>{$('logo').textContent=$('mark').value.trim()||' '});
+ $('volume').addEventListener('input',()=>{$('volout').value=$('volume').value+'%';if(audio)audio.volume=Number($('volume').value)/100});
+ $('audio').addEventListener('change',()=>{const f=$('audio').files&&$('audio').files[0];if(!f)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);audio=new Audio(url);audio.volume=Number($('volume').value)/100;$('status').textContent='Loaded locally: '+f.name});
+ $('play').addEventListener('click',()=>{clearTimeout(timer);$('screen').animate([{filter:'brightness(.35)'},{filter:'brightness(1.25)'},{filter:'brightness(1)'}],{duration:1800,easing:'ease-out'});$('status').textContent='Playing BLACK VOID visual intro preview.';timer=setTimeout(()=>$('status').textContent='Intro preview complete.',4000)});
+ $('stop').addEventListener('click',()=>{clearTimeout(timer);if(audio){audio.pause();audio.currentTime=0}$('status').textContent='Preview stopped.'});
+ $('sound').addEventListener('click',async()=>{if(!audio){$('status').textContent='Choose an audio file first.';return}try{audio.currentTime=0;audio.volume=Number($('volume').value)/100;await audio.play();$('status').textContent='Previewing selected audio.'}catch(e){$('status').textContent='Audio could not be played in this browser.'}});
+ window.addEventListener('pagehide',()=>{if(url)URL.revokeObjectURL(url)});
+})();
+</script>
+</body></html>
