@@ -1,0 +1,68 @@
+name: BLACK VOID preset validation
+
+on:
+  push:
+    paths:
+      - "tools/generate_black_void_preset.py"
+      - ".github/workflows/black-void-preset.yml"
+  pull_request:
+    paths:
+      - "tools/generate_black_void_preset.py"
+      - ".github/workflows/black-void-preset.yml"
+  workflow_dispatch:
+
+jobs:
+  validate-preset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install artwork dependency
+        run: python -m pip install --upgrade Pillow
+      - name: Generate BLACK VOID preset
+        run: python tools/generate_black_void_preset.py
+      - name: Verify archive paths, dimensions and SHA-256 manifest
+        run: |
+          python - <<'PY'
+          import hashlib
+          import struct
+          import zipfile
+          from pathlib import Path
+
+          archive_path = Path("BLACK-VOID-theme-assets.zip")
+          with zipfile.ZipFile(archive_path) as archive:
+              names = {name for name in archive.namelist() if not name.endswith("/")}
+              manifest = {}
+              for line in archive.read("MANIFEST.sha256").decode("utf-8").splitlines():
+                  digest, name = line.split("  ", 1)
+                  manifest[name] = digest
+              pngs = {name for name in names if name.lower().endswith(".png")}
+              assert len(pngs) == 32, f"expected 32 PNG files, found {len(pngs)}"
+              assert set(manifest) == pngs, "manifest does not cover every PNG"
+              for name in pngs:
+                  data = archive.read(name)
+                  assert hashlib.sha256(data).hexdigest() == manifest[name], f"checksum mismatch: {name}"
+                  assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n", f"invalid PNG: {name}"
+                  width, height = struct.unpack(">II", data[16:24])
+                  expected = (1920, 1080) if name.endswith(("homescreen.png", "functionscreen.png")) else None
+                  if name.endswith("preview.png"):
+                      expected = (740, 416)
+                  elif name.endswith("icon0.png"):
+                      expected = (512, 512)
+                  elif "/function_icon/" in name:
+                      expected = (152, 152) if name.endswith("_glow.png") else (128, 128)
+                  elif "/content_icon/" in name:
+                      expected = (512, 512)
+                  if expected:
+                      assert (width, height) == expected, f"{name}: {(width, height)} != {expected}"
+              required = {
+                  "Image0/texture/background/homescreen.png",
+                  "Image0/texture/background/functionscreen.png",
+                  "Image0/texture/preview.png",
+                  "Sc0/sce_sys/icon0.png",
+              }
+              assert required <= names, f"missing required files: {required - names}"
+          print(f"PASS: {len(pngs)} PNG assets, manifest and dimensions verified.")
+          PY
