@@ -2,14 +2,13 @@
 """Generate the BLACK VOID image preset ZIP consumed by /api/preset/black-void/import.
 
 Requires Pillow: python -m pip install Pillow
-The archive contains all 23 image slots at the exact dimensions expected by
-app/config.py. It creates artwork locally; no network access is used.
+The archive contains all 23 logical image slots (32 PNG files including
+function-icon glow variants) at the dimensions expected by app/config.py.
+It creates artwork locally; no network access is used.
 """
 from __future__ import annotations
 
 import hashlib
-import math
-import struct
 import zipfile
 from pathlib import Path
 
@@ -38,19 +37,22 @@ def font(size: int):
     return ImageFont.load_default()
 
 def background(size: tuple[int, int], variant: int = 0) -> Image.Image:
+    """Build a subtle silver radial glow without a slow per-pixel Python loop."""
     w, h = size
-    im = Image.new("RGB", size)
-    px = im.load()
-    cx, cy = w * (0.70 if variant % 2 == 0 else 0.34), h * 0.48
-    scale = max(w, h)
-    for y in range(h):
-        for x in range(w):
-            glow = max(0.0, 1.0 - math.hypot(x-cx, y-cy) / (scale * 0.72))
-            wave = 0.5 + 0.5 * math.sin((x / w * 5.0) + (y / h * 2.0) + variant)
-            v = int(4 + glow * 19 + wave * 3)
-            px[x, y] = (v, v + 1, v + 3)
+    base = Image.new("RGB", size, (4, 5, 7))
+    # Pillow's native radial gradient is fast even at 1920x1080. Crop a larger
+    # gradient to shift its bright centre for the alternate screen variants.
+    gradient = Image.radial_gradient("L").resize(
+        (w * 2, h * 2), Image.Resampling.BICUBIC
+    )
+    cx = int(w * (0.70 if variant % 2 == 0 else 0.34))
+    cy = int(h * 0.48)
+    mask = gradient.crop((w - cx, h - cy, 2 * w - cx, 2 * h - cy))
+    # Keep the glow restrained: deep charcoal at the edge, graphite silver
+    # around the centre. The mask itself carries the radial falloff.
+    glow = Image.new("RGB", size, (24, 26, 30))
+    im = Image.composite(glow, base, mask.point(lambda value: int(value * 0.78)))
     d = ImageDraw.Draw(im, "RGBA")
-    # Subtle orbital arcs and metallic horizon lines.
     for i in range(5):
         pad = int(min(w, h) * (0.16 + i * 0.105))
         d.arc((cx-pad, cy-pad*0.58, cx+pad, cy+pad*0.58), 195, 345,
@@ -58,9 +60,8 @@ def background(size: tuple[int, int], variant: int = 0) -> Image.Image:
     d.line((0, int(h*.79), w, int(h*.73)), fill=(190, 198, 210, 35), width=max(1, h//500))
     d.ellipse((int(cx-w*.012), int(cy-h*.025), int(cx+w*.012), int(cy+h*.025)),
               outline=(220, 225, 235, 105), width=max(2, w//500))
-    # BLACK VOID wordmark.
-    f = font(max(18, w//34))
-    d.text((int(w*.065), int(h*.77)), "BLACK VOID", font=f, fill=(225, 230, 238, 220))
+    d.text((int(w*.065), int(h*.77)), "BLACK VOID", font=font(max(18, w//34)),
+           fill=(225, 230, 238, 220))
     d.text((int(w*.067), int(h*.77 + h*.055)), "PLAYSTATION THEME  /  SILVER EDITION",
            font=font(max(10, w//105)), fill=(130, 140, 154, 180))
     return im
@@ -111,7 +112,7 @@ def main() -> None:
     with zipfile.ZipFile(OUT, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as zf:
         for name, blob in sorted(files.items()):
             zf.writestr(name, blob)
-    print(f"Created {OUT} with {len(files)-1} PNG slots + SHA-256 manifest.")
+    print(f"Created {OUT} with 23 logical slots ({len(files)-1} PNG files, including glow variants) + SHA-256 manifest.")
     print("Import in the running builder with the BLACK VOID preset import endpoint.")
 
 if __name__ == "__main__":
