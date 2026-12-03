@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const ThemeBuilderApp());
 
-const blue = Color(0xFF38A9FF);
+const blue = Color(0xFFC4CAD3);
 const bg = Color(0xFF080B10);
 const panel = Color(0xFF121923);
 const panel2 = Color(0xFF1A2634);
@@ -22,7 +22,7 @@ class ThemeBuilderApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'PS4 Theme Builder',
+        title: 'BLACK//GRAPHITE Theme Studio',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,
@@ -160,6 +160,55 @@ class _BuilderHomeState extends State<BuilderHome> {
     }
   }
 
+  Future<void> _importBlackGraphitePreset() async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final bytes = picked.files.single.bytes;
+      if (bytes == null) {
+        _notice('Could not read the ZIP archive.');
+        return;
+      }
+      final decoded = ZipDecoder().decodeBytes(bytes);
+      final dir = await _assetDirectory();
+      final presetDir = Directory('${dir.path}/black_graphite_preset');
+      if (!await presetDir.exists()) await presetDir.create(recursive: true);
+      var imported = 0;
+      for (final entry in decoded.files) {
+        if (!entry.isFile) continue;
+        final name = entry.name.replaceAll('\\\\', '/');
+        if (name.startsWith('/') || name.split('/').contains('..')) continue;
+        final out = File('${presetDir.path}/${name.split('/').last}');
+        await out.writeAsBytes(entry.content as List<int>, flush: true);
+        final lower = name.toLowerCase();
+        String? slot;
+        if (lower.endsWith('wallpaper_home.png')) slot = 'Home background';
+        if (lower.endsWith('wallpaper_function.png')) slot = 'Top menu background';
+        if (lower.endsWith('wallpaper_variant_02.png')) slot = 'Theme thumbnail';
+        if (lower.endsWith('se_cursor.wav')) slot = 'Navigation';
+        if (lower.endsWith('se_decide.wav')) slot = 'Confirm';
+        if (lower.endsWith('se_cancel.wav')) slot = 'Exit / Cancel';
+        if (lower.endsWith('bgm_source_only.wav')) slot = 'Background / Menu';
+        if (slot != null) {
+          _assets[slot] = out.path;
+          if (imageSlots.containsKey(slot)) {
+            _imageData[slot] = await out.readAsBytes();
+          }
+          imported++;
+        }
+      }
+      await _persist();
+      if (mounted) setState(() {});
+      _notice('BLACK//GRAPHITE preset imported: $imported editor assets. Animation and icon source files are also saved in the preset folder.');
+    } catch (error) {
+      _notice('Preset import failed: $error');
+    }
+  }
+
   Future<void> _toggleAudio(String slot) async {
     final path = _assets[slot];
     if (path == null) return;
@@ -254,9 +303,9 @@ class _BuilderHomeState extends State<BuilderHome> {
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('PS4 THEME BUILDER', style: TextStyle(fontSize: 11, color: blue, letterSpacing: 1.4, fontWeight: FontWeight.bold)),
+              Text('BLACK//GRAPHITE • THEME STUDIO', style: TextStyle(fontSize: 11, color: blue, letterSpacing: 1.4, fontWeight: FontWeight.bold)),
               SizedBox(height: 3),
-              Text('Midnight workspace', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              Text('Dynamic theme workspace', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             ],
           ),
           actions: [
@@ -357,6 +406,17 @@ class _BuilderHomeState extends State<BuilderHome> {
         padding: const EdgeInsets.all(18),
         children: [
           _sectionTitle('Theme editor', 'Choose the images used by your theme.'),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _importBlackGraphitePreset,
+            icon: const Icon(Icons.auto_awesome),
+            label: const Text('Import BLACK//GRAPHITE preset ZIP'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: blue,
+              side: BorderSide(color: blue.withValues(alpha: .55)),
+              minimumSize: const Size.fromHeight(48),
+            ),
+          ),
           const SizedBox(height: 16),
           ...imageSlots.entries.map((entry) => _assetTile(entry.key, entry.value, audio: false)),
           const SizedBox(height: 12),
