@@ -44,3 +44,16 @@ The Android app does not bundle Python, FFmpeg, or Sony's proprietary packaging 
 ## Local network note
 
 The Android manifest permits cleartext HTTP so the app can connect to a local development server. Use localhost or a trusted private network only. Do not expose the editor server or FTP service to the public internet.
+
+## Native PS4 slot editor
+
+The **Slots** tab provides 27 named project assignments:
+
+- 4 image slots: home background, function-screen background, theme thumbnail, and theme icon artwork.
+- 9 function icon slots: Community, Event, Friend, Message, Notification, Party, Power, Settings, and Trophy.
+- 10 content icon slots.
+- 4 audio slots: home background music, confirm, navigation, and cancel.
+
+Import assets in the Editor tab, open Slots, and tap a slot to assign a matching imported image or audio file. Slot assignments are stored in the project metadata and included in ZIP backups. The Preview tab uses assigned images to create a PS4-style home-screen concept mockup.
+
+The native slot editor organizes source assets; it does not itself convert images to PS4-specific dimensions/formats or generate RAF, AT9, VAG, SFO, or PKG files. Use the connected full theme engine for its conversion, validation, and packaging workflow. The home-screen mockup is illustrative, not an exact console simulator.
