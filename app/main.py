@@ -1073,6 +1073,8 @@ async def android_pkg_build(
     supplied_token = request.headers.get("x-build-token", "") or build_token
     if expected_token and not secrets.compare_digest(supplied_token, expected_token):
         raise HTTPException(401, "Invalid build service token.")
+    if os.name != "nt":
+        raise HTTPException(503, "The current PS4 packaging toolchain requires a Windows build host.")
     if not pkg.tools_available():
         raise HTTPException(503, "PS4 packaging tools are not installed on this build host.")
     data = await _read_upload(project, {".zip"})
