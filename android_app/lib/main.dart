@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -266,7 +267,7 @@ class _OrbitHomeState extends State<OrbitHome> {
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
           gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Colors.black.withOpacity(.20), Colors.black.withOpacity(.88)])))),
+            colors: [Colors.black.withValues(alpha: .20), Colors.black.withValues(alpha: .88)])))),
         Positioned(left: 18, top: 16, child: Text('ORBIT  /  PS4 HOME CONCEPT',
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 1))),
         Positioned(left: 18, right: 18, bottom: 24, child: Wrap(spacing: 9, runSpacing: 9,
@@ -274,7 +275,7 @@ class _OrbitHomeState extends State<OrbitHome> {
             final a = _assetForSlot(slot.id);
             final imagePath = a == null ? null : '${root!.path}/${active!.id}/assets/${a['file']}';
             return Container(width: 48, height: 48, decoration: BoxDecoration(
-              color: Colors.black.withOpacity(.65), border: Border.all(color: silver.withOpacity(.55)),
+              color: Colors.black.withValues(alpha: .65), border: Border.all(color: silver.withValues(alpha: .55)),
               borderRadius: BorderRadius.circular(9)),
               child: imagePath == null
                 ? const Icon(Icons.apps, color: silver, size: 23)
@@ -313,8 +314,7 @@ class _OrbitHomeState extends State<OrbitHome> {
           archive.addFile(ArchiveFile(rel, await entity.length(), await entity.readAsBytes()));
         }
       }
-      final bytes = ZipEncoder().encode(archive);
-      if (bytes == null) throw Exception('Could not encode backup archive.');
+      final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
       await FilePicker.platform.saveFile(dialogTitle: 'Save ORBIT project backup',
         fileName: '${active!.name.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.orbit.zip', bytes: bytes);
     } catch (e) { error = 'Backup failed: $e'; }
@@ -377,19 +377,35 @@ class _OrbitHomeState extends State<OrbitHome> {
   }
   Widget _editor() {
     final images = active!.assets.where((a) => a['kind'] == 'image').toList();
+    final imageCards = images.map<Widget>((a) {
+      final file = File('${root!.path}/${active!.id}/assets/${a['file']}');
+      return Padding(
+        padding: const EdgeInsets.only(right: 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.file(file, width: 220, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox(width: 220, child: Icon(Icons.broken_image))),
+        ),
+      );
+    }).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(active!.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5), Text('${active!.assets.length} local assets • saved on this device', style: const TextStyle(color: silver)),
-        const SizedBox(height: 12), Wrap(spacing: 8, runSpacing: 8, children: [
+        const SizedBox(height: 5),
+        Text('${active!.assets.length} local assets • saved on this device', style: const TextStyle(color: silver)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(onPressed: busy ? null : _importAssets, icon: const Icon(Icons.add_photo_alternate), label: const Text('IMPORT')),
           OutlinedButton.icon(onPressed: busy ? null : _backup, icon: const Icon(Icons.archive), label: const Text('BACKUP')),
-          OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.preview), label: const Text('PREVIEW'))]) ])),
-      if (images.isNotEmpty) SizedBox(height: 145, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12),
-        children: images.map((a) => Padding(padding: const EdgeInsets.only(right: 10),
-          child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File('${root!.path}/${active!.id}/assets/${a['file']}'), width: 220, fit: BoxFit.cover)))).toList())),
-      const Padding(padding: EdgeInsets.fromLTRB(16,12,16,4), child: Text('PROJECT ASSETS', style: TextStyle(color: silver, letterSpacing: 1, fontWeight: FontWeight.bold))),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _validateSlots()),\n      Expanded(child: _assetList())]);
+          OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.preview), label: const Text('PREVIEW')),
+        ]),
+      ])),
+      if (imageCards.isNotEmpty)
+        SizedBox(height: 145, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: imageCards)),
+      const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('PROJECT ASSETS', style: TextStyle(color: silver, letterSpacing: 1, fontWeight: FontWeight.bold))),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _validateSlots()),
+      Expanded(child: _assetList()),
+    ]);
   }
   Widget _preview() {
     if (active == null) return const Center(child: Text('Open a project to preview its assets.'));
@@ -444,7 +460,8 @@ class _OrbitHomeState extends State<OrbitHome> {
         onDestinationSelected: (v) => setState(() => tab = v), destinations: const [
           NavigationDestination(icon: Icon(Icons.folder_open), label: 'Projects'),
           NavigationDestination(icon: Icon(Icons.tune), label: 'Editor'),
+          NavigationDestination(icon: Icon(Icons.extension), label: 'Slots'),
           NavigationDestination(icon: Icon(Icons.preview), label: 'Preview'),
-          NavigationDestination(icon: Icon(Icons.extension), label: 'PS4 Engine')]));
+          NavigationDestination(icon: Icon(Icons.devices), label: 'PS4 Engine')]));
   }
 }
