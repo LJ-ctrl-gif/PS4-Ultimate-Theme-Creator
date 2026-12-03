@@ -13,6 +13,41 @@ const crimson = Color(0xFFFF2448);
 const silver = Color(0xFFC5C7CE);
 const panel = Color(0xFF111114);
 
+class OrbitSlotDefinition {
+  const OrbitSlotDefinition(this.id, this.title, this.group, this.kind);
+  final String id, title, group, kind;
+}
+
+const orbitSlots = <OrbitSlotDefinition>[
+  OrbitSlotDefinition('background_home', 'Home background', 'Backgrounds', 'image'),
+  OrbitSlotDefinition('background_function', 'Function screen background', 'Backgrounds', 'image'),
+  OrbitSlotDefinition('background_thumbnail', 'Theme list thumbnail', 'Backgrounds', 'image'),
+  OrbitSlotDefinition('background_icon', 'Theme icon artwork', 'Backgrounds', 'image'),
+  OrbitSlotDefinition('function_community', 'Community', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_event', 'Event', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_friend', 'Friend', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_message', 'Message', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_notification', 'Notification', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_party', 'Party', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_power', 'Power', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_setting', 'Settings', 'Function icons', 'image'),
+  OrbitSlotDefinition('function_trophy', 'Trophy', 'Function icons', 'image'),
+  OrbitSlotDefinition('content_01', 'Content icon 01', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_02', 'Content icon 02', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_03', 'Content icon 03', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_04', 'Content icon 04', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_05', 'Content icon 05', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_06', 'Content icon 06', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_07', 'Content icon 07', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_08', 'Content icon 08', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_09', 'Content icon 09', 'Content icons', 'image'),
+  OrbitSlotDefinition('content_10', 'Content icon 10', 'Content icons', 'image'),
+  OrbitSlotDefinition('audio_bgm_home', 'Home background music', 'Audio', 'audio'),
+  OrbitSlotDefinition('audio_se_decide', 'Confirm sound', 'Audio', 'audio'),
+  OrbitSlotDefinition('audio_se_cursor', 'Navigation sound', 'Audio', 'audio'),
+  OrbitSlotDefinition('audio_se_cancel', 'Cancel sound', 'Audio', 'audio'),
+];
+
 class OrbitApp extends StatelessWidget {
   const OrbitApp({super.key});
   @override
@@ -27,7 +62,7 @@ class OrbitApp extends StatelessWidget {
 }
 
 class OrbitProject {
-  OrbitProject({required this.id, required this.name, required this.createdAt, this.assets = const []});
+  OrbitProject({required this.id, required this.name, required this.createdAt, this.assets = const [], this.slots = const {}});
   final String id;
   String name;
   final String createdAt;
@@ -35,7 +70,8 @@ class OrbitProject {
   Map<String, dynamic> toJson() => {'schema': 1, 'id': id, 'name': name, 'createdAt': createdAt, 'assets': assets};
   factory OrbitProject.fromJson(Map<String, dynamic> j) => OrbitProject(
     id: j['id'] as String, name: j['name'] as String, createdAt: j['createdAt'] as String,
-    assets: (j['assets'] as List? ?? []).map((e) => Map<String, String>.from(e as Map)).toList());
+    assets: (j['assets'] as List? ?? []).map((e) => Map<String, String>.from(e as Map)).toList(),
+    slots: Map<String, String>.from(j['slots'] as Map? ?? {}));
 }
 
 class OrbitHome extends StatefulWidget {
@@ -119,6 +155,140 @@ class _OrbitHomeState extends State<OrbitHome> {
       setState(() => playing = a['file']);
     } catch (e) { setState(() => error = 'Audio preview failed: $e'); }
   }
+  Future<void> _assignSlot(OrbitSlotDefinition slot) async {
+    if (active == null) return;
+    final eligible = active!.assets.where((a) => a['kind'] == slot.kind).toList();
+    final selected = await showModalBottomSheet<String>(
+      context: context, backgroundColor: panel, isScrollControlled: true,
+      builder: (context) => SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .65,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.all(16), child: Text('ASSIGN ${slot.title.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1))),
+          Expanded(child: eligible.isEmpty
+            ? Center(child: Text('No ${slot.kind} assets imported yet.'))
+            : ListView(children: [
+                ListTile(leading: const Icon(Icons.block, color: Colors.white54), title: const Text('Clear slot'),
+                  onTap: () => Navigator.pop(context, '__clear__')),
+                ...eligible.map((a) => ListTile(
+                  leading: slot.kind == 'image'
+                    ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(
+                        File('${root!.path}/${active!.id}/assets/${a['file']}'),
+                        width: 44, height: 44, fit: BoxFit.cover,
+                        errorBuilder: (_,__,___) => const Icon(Icons.image)))
+                    : const Icon(Icons.graphic_eq, color: crimson),
+                  title: Text(a['name'] ?? 'Asset', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${a['bytes']} bytes'),
+                  onTap: () => Navigator.pop(context, a['file']),
+                )),
+              ])),
+        ]))),
+    );
+    if (selected == null) return;
+    if (selected == '__clear__') { active!.slots.remove(slot.id); }
+    else { active!.slots[slot.id] = selected; }
+    await _save(active!);
+  }
+
+  Map<String, String>? _assetForSlot(String slotId) {
+    final file = active?.slots[slotId];
+    if (file == null || active == null) return null;
+    for (final asset in active!.assets) {
+      if (asset['file'] == file) return asset;
+    }
+    return null;
+  }
+
+  Widget _slotEditor() {
+    if (active == null) return const Center(child: Text('Open a project first.'));
+    final groups = <String, List<OrbitSlotDefinition>>{};
+    for (final slot in orbitSlots) {
+      groups.putIfAbsent(slot.group, () => []).add(slot);
+    }
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      Padding(padding: const EdgeInsets.all(8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('THEME SLOT EDITOR', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('${active!.slots.length} of ${orbitSlots.length} slots assigned • saved in this project', style: const TextStyle(color: silver)),
+        const SizedBox(height: 8),
+        Row(children: [
+          const Icon(Icons.info_outline, color: silver, size: 17), const SizedBox(width: 6),
+          const Expanded(child: Text('These are project asset assignments. The full theme engine still performs PS4 format conversion and compatibility validation.', style: TextStyle(color: Colors.white54, fontSize: 12))),
+        ]),
+      ])),
+      ...groups.entries.map((group) => Card(color: panel, margin: const EdgeInsets.symmetric(vertical: 6),
+        child: Padding(padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.all(6), child: Text(group.key.toUpperCase(), style: const TextStyle(color: crimson, fontWeight: FontWeight.bold, letterSpacing: 1))),
+          ...group.value.map((slot) {
+            final assigned = _assetForSlot(slot.id);
+            final path = assigned == null ? null : '${root!.path}/${active!.id}/assets/${assigned['file']}';
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+              leading: slot.kind == 'image' && path != null
+                ? ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.file(File(path), width: 42, height: 42, fit: BoxFit.cover,
+                    errorBuilder: (_,__,___) => const Icon(Icons.broken_image, color: crimson)))
+                : Icon(slot.kind == 'audio' ? Icons.graphic_eq : Icons.image_outlined, color: assigned == null ? Colors.white38 : crimson),
+              title: Text(slot.title),
+              subtitle: Text(assigned?['name'] ?? 'Not assigned', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: assigned == null ? Colors.white54 : silver)),
+              trailing: const Icon(Icons.chevron_right, color: silver),
+              onTap: () => _assignSlot(slot),
+            );
+          }),
+        ]))),
+      ),
+      const Padding(padding: EdgeInsets.all(8), child: Text('Tip: import your media in the Editor tab first, then tap a slot to assign it.', style: TextStyle(color: Colors.white54))),
+    ]);
+  }
+
+  Widget _homeMockup() {
+    final background = _assetForSlot('background_home');
+    final path = background == null ? null : '${root!.path}/${active!.id}/assets/${background['file']}';
+    final functionSlots = orbitSlots.where((s) => s.id.startsWith('function_')).toList();
+    return Container(
+      height: 300, decoration: BoxDecoration(
+        color: const Color(0xFF202027), borderRadius: BorderRadius.circular(18),
+        image: path == null ? null : DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover,
+          onError: (_,__) {}),
+      ),
+      child: Stack(children: [
+        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.black.withOpacity(.20), Colors.black.withOpacity(.88)])))),
+        Positioned(left: 18, top: 16, child: Text('ORBIT  /  PS4 HOME CONCEPT',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 1))),
+        Positioned(left: 18, right: 18, bottom: 24, child: Wrap(spacing: 9, runSpacing: 9,
+          children: functionSlots.map((slot) {
+            final a = _assetForSlot(slot.id);
+            final imagePath = a == null ? null : '${root!.path}/${active!.id}/assets/${a['file']}';
+            return Container(width: 48, height: 48, decoration: BoxDecoration(
+              color: Colors.black.withOpacity(.65), border: Border.all(color: silver.withOpacity(.55)),
+              borderRadius: BorderRadius.circular(9)),
+              child: imagePath == null
+                ? const Icon(Icons.apps, color: silver, size: 23)
+                : ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(imagePath), fit: BoxFit.cover,
+                    errorBuilder: (_,__,___) => const Icon(Icons.apps, color: silver))),
+            );
+          }).toList())),
+      ]),
+    );
+  }
+
+  Widget _validateSlots() {
+    final home = _assetForSlot('background_home');
+    final missing = orbitSlots.where((s) => active!.slots.containsKey(s.id) && _assetForSlot(s.id) == null).toList();
+    return Card(color: panel, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('PROJECT CHECK', style: TextStyle(color: silver, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Row(children: [
+        Icon(home == null ? Icons.warning_amber : Icons.check_circle, color: home == null ? Colors.orangeAccent : Colors.greenAccent),
+        const SizedBox(width: 8), Expanded(child: Text(home == null ? 'Home background not assigned yet.' : 'Home background is assigned.')),
+      ]),
+      if (missing.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${missing.length} slot assignment(s) point to missing assets.', style: const TextStyle(color: Colors.orangeAccent))),
+      const SizedBox(height: 6),
+      const Text('This checks local assignments only; image dimensions, PS4 conversion and package requirements must be checked by the theme engine.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+    ])));
+  }
+
   Future<void> _backup() async {
     if (active == null) return;
     setState(() { busy = true; error = null; });
@@ -206,7 +376,7 @@ class _OrbitHomeState extends State<OrbitHome> {
         children: images.map((a) => Padding(padding: const EdgeInsets.only(right: 10),
           child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File('${root!.path}/${active!.id}/assets/${a['file']}'), width: 220, fit: BoxFit.cover)))).toList())),
       const Padding(padding: EdgeInsets.fromLTRB(16,12,16,4), child: Text('PROJECT ASSETS', style: TextStyle(color: silver, letterSpacing: 1, fontWeight: FontWeight.bold))),
-      Expanded(child: _assetList())]);
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _validateSlots()),\n      Expanded(child: _assetList())]);
   }
   Widget _preview() {
     if (active == null) return const Center(child: Text('Open a project to preview its assets.'));
@@ -217,7 +387,14 @@ class _OrbitHomeState extends State<OrbitHome> {
       ...images.map((a) => Padding(padding: const EdgeInsets.only(bottom: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.file(File('${root!.path}/${active!.id}/assets/${a['file']}'), width: double.infinity, fit: BoxFit.contain)),
         const SizedBox(height: 6), Text(a['name'] ?? '')]))),
-      const Text('Asset preview only — not an exact PS4 system simulator.', style: TextStyle(color: Colors.white54))]);
+      if (active!.slots.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        const Text('PS4 HOME SCREEN CONCEPT', style: TextStyle(color: silver, letterSpacing: 1, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        _homeMockup(),
+      ],
+      const SizedBox(height: 12),
+      const Text('Concept preview only — it does not reproduce the PS4 interface pixel-for-pixel or verify package compatibility.', style: TextStyle(color: Colors.white54))]);
   }
   Widget _projects() => projects.isEmpty ? const Center(child: Text('No projects yet. Create your first theme workspace.')) :
     ListView(children: projects.map((p) => Card(color: panel, child: ListTile(
@@ -237,13 +414,13 @@ class _OrbitHomeState extends State<OrbitHome> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_projects(), active == null ? const Center(child: Text('Select or create a project first.')) : _editor(), _preview(), _engine()];
+    final pages = [_projects(), active == null ? const Center(child: Text('Select or create a project first.')) : _editor(), _slotEditor(), _preview(), _engine()];
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.black, title: const Row(children: [
         Icon(Icons.blur_on, color: crimson), SizedBox(width: 9),
         Text('ORBIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)), SizedBox(width: 7),
         Text('THEME STUDIO', style: TextStyle(color: silver, fontSize: 12, letterSpacing: 1))]),
-        actions: [if (tab == 0) IconButton(onPressed: _restore, tooltip: 'Restore backup', icon: const Icon(Icons.restore, color: crimson))]),
+        actions: [if (tab == 0) IconButton(onPressed: _restore, tooltip: 'Restore backup', icon: const Icon(Icons.restore, color: crimson)), if (tab == 1 && active != null) IconButton(onPressed: busy ? null : _backup, tooltip: 'Backup project', icon: const Icon(Icons.archive, color: crimson))]),
       body: Column(children: [
         if (error != null) Material(color: const Color(0xFF351019), child: ListTile(leading: const Icon(Icons.warning_amber, color: crimson),
           title: Text(error!), trailing: IconButton(onPressed: () => setState(() => error = null), icon: const Icon(Icons.close)))),
