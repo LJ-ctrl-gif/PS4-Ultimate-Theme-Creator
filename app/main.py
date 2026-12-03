@@ -16,7 +16,7 @@ from io import BytesIO
 from pathlib import PurePosixPath
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -1056,6 +1056,7 @@ def package_download(job_id: str) -> FileResponse:
 
 @app.post("/api/android/pkg-build")
 async def android_pkg_build(
+    request: Request,
     project: UploadFile = File(...),
     themeName: str = Form("BLACK//GRAPHITE"),
     titleId: str = Form("CUSA00000"),
@@ -1069,7 +1070,7 @@ async def android_pkg_build(
     X-Build-Token header (form fallback is retained for simple clients).
     """
     expected_token = os.environ.get("ANDROID_PKG_BUILD_TOKEN", "")
-    supplied_token = project.headers.get("x-build-token", "") or build_token
+    supplied_token = request.headers.get("x-build-token", "") or build_token
     if expected_token and not secrets.compare_digest(supplied_token, expected_token):
         raise HTTPException(401, "Invalid build service token.")
     if not pkg.tools_available():
