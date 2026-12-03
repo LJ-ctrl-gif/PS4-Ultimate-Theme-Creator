@@ -504,11 +504,5 @@ class _BuilderHomeState extends State<BuilderHome> {
       const Text('A ZIP is a project backup, not an installable PS4 PKG. Real package creation requires the online build service or a tested Android-compatible packaging engine.', style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5)),
     ],
   );
-  Widget _summaryRow(String label, String value) => Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12))),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-        ]),
-      );
+
 }
