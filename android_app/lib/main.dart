@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,7 +74,8 @@ class _BuilderHomeState extends State<BuilderHome> {
   final _audio = AudioPlayer();
   final Map<String, String> _assets = {};
   final Map<String, Uint8List> _imageData = {};
-  final _nameController = TextEditingController(text: 'Midnight Graphite');
+  final _nameController = TextEditingController(text: 'BLACK//GRAPHITE');
+  final _titleIdController = TextEditingController(text: 'CUSA00001');
   int _tab = 0;
   bool _busy = false;
   String? _playing;
@@ -109,6 +111,8 @@ class _BuilderHomeState extends State<BuilderHome> {
   Future<void> _loadProject() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString('theme_assets');
+    _nameController.text = prefs.getString('theme_name') ?? _nameController.text;
+    _titleIdController.text = prefs.getString('theme_title_id') ?? _titleIdController.text;
     if (saved != null) {
       final decoded = jsonDecode(saved) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
@@ -123,6 +127,7 @@ class _BuilderHomeState extends State<BuilderHome> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('theme_assets', jsonEncode(_assets));
     await prefs.setString('theme_name', _nameController.text.trim());
+    await prefs.setString('theme_title_id', _titleIdController.text.trim().toUpperCase());
   }
 
   void _notice(String message) {
@@ -195,27 +200,73 @@ class _BuilderHomeState extends State<BuilderHome> {
 
   Future<void> _configureBuildServer() async {
     final prefs = await SharedPreferences.getInstance();
-    final c = TextEditingController(text: prefs.getString('pkg_build_server_url') ?? '');
-    final value = await showDialog<String>(context: context, builder: (d) => AlertDialog(
+    final urlController = TextEditingController(text: prefs.getString('pkg_build_server_url') ?? '');
+    final tokenController = TextEditingController(text: prefs.getString('pkg_build_server_token') ?? '');
+    final value = await showDialog<List<String>>(context: context, builder: (d) => AlertDialog(
       title: const Text('Online PKG build server'),
-      content: TextField(controller: c, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'HTTPS server URL')),
-      actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Save'))],
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: urlController, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'HTTPS server URL')),
+        const SizedBox(height: 10),
+        TextField(controller: tokenController, obscureText: true, decoration: const InputDecoration(labelText: 'Build token (optional)')),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, [urlController.text.trim(), tokenController.text]), child: const Text('Save'))],
     ));
-    c.dispose();
+    urlController.dispose(); tokenController.dispose();
     if (value == null) return;
-    final uri = Uri.tryParse(value.trim());
-    if (value.trim().isNotEmpty && (uri == null || !uri.hasAuthority || (uri.scheme != 'https' && !(uri.scheme == 'http' && (uri.host == 'localhost' || uri.host == '10.0.2.2'))))) { _notice('Use an HTTPS URL. HTTP is allowed only for local testing.'); return; }
-    await prefs.setString('pkg_build_server_url', value.trim());
-    _notice('Build server URL saved.');
+    final url = value[0].trim(); final uri = Uri.tryParse(url);
+    if (url.isNotEmpty && (uri == null || !uri.hasAuthority || (uri.scheme != 'https' && !(uri.scheme == 'http' && (uri.host == 'localhost' || uri.host == '10.0.2.2'))))) { _notice('Use HTTPS. HTTP is allowed only for localhost testing.'); return; }
+    await prefs.setString('pkg_build_server_url', url);
+    await prefs.setString('pkg_build_server_token', value[1]);
+    _notice('Build server settings saved.');
+  }
+  Future<File> _createProjectArchiveFile() async {
+    await _persist();
+    final archive = Archive();
+    final manifest = <String, dynamic>{'format': 'ps4-theme-builder-project', 'schemaVersion': 1, 'themeName': _nameController.text.trim(), 'titleId': _titleIdController.text.trim().toUpperCase(), 'createdAt': DateTime.now().toUtc().toIso8601String(), 'assets': <String, String>{}};
+    for (final entry in _assets.entries) {
+      final file = File(entry.value); if (!await file.exists()) continue;
+      final bytes = await file.readAsBytes();
+      final ext = file.uri.pathSegments.last.contains('.') ? file.uri.pathSegments.last.split('.').last : 'bin';
+      final member = 'assets/' + entry.key.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_') + '.' + ext;
+      archive.addFile(ArchiveFile(member, bytes.length, bytes));
+      (manifest['assets'] as Map<String, String>)[entry.key] = member;
+    }
+    final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
+    archive.addFile(ArchiveFile('project.json', jsonBytes.length, jsonBytes));
+    final root = await getApplicationDocumentsDirectory();
+    final out = File('${root.path}/${_safeProjectName()}_project.zip');
+    await out.writeAsBytes(ZipEncoder().encode(archive), flush: true);
+    return out;
   }
 
   Future<void> _buildOnlinePkg() async {
-    final prefs = await SharedPreferences.getInstance();
-    final server = prefs.getString('pkg_build_server_url') ?? '';
-    if (server.isEmpty) { await _configureBuildServer(); return; }
-    _notice('The app is ready for a build-service connection, but the server API is not deployed yet. No PKG was created.');
+    setState(() => _busy = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var base = prefs.getString('pkg_build_server_url') ?? '';
+      if (base.isEmpty) { setState(() => _busy = false); await _configureBuildServer(); base = (await SharedPreferences.getInstance()).getString('pkg_build_server_url') ?? ''; if (base.isEmpty) return; setState(() => _busy = true); }
+      final titleId = _titleIdController.text.trim().toUpperCase();
+      if (!RegExp(r'^[A-Z]{4}[0-9]{5}$').hasMatch(titleId)) throw Exception('Title ID must look like CUSA12345.');
+      final zip = await _createProjectArchiveFile();
+      final request = http.MultipartRequest('POST', Uri.parse(base).resolve('/api/android/pkg-build'));
+      request.fields['themeName'] = _nameController.text.trim();
+      request.fields['titleId'] = titleId;
+      final token = prefs.getString('pkg_build_server_token') ?? '';
+      if (token.isNotEmpty) request.headers['X-Build-Token'] = token;
+      request.files.add(await http.MultipartFile.fromPath('project', zip.path, filename: '${_safeProjectName()}_project.zip'));
+      final streamed = await request.send().timeout(const Duration(minutes: 30));
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode < 200 || response.statusCode >= 300) throw Exception('Build server HTTP ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 400))}');
+      final bytes = response.bodyBytes;
+      if (bytes.length < 0x1000 || bytes[0] != 0x7f || bytes[1] != 0x43 || bytes[2] != 0x4e || bytes[3] != 0x54) throw Exception('Server response is not a valid-looking PS4 PKG.');
+      final root = await getApplicationDocumentsDirectory();
+      final out = File('${root.path}/${_safeProjectName()}.pkg');
+      await out.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(ShareParams(title: 'PS4 theme PKG', text: 'Built for Title ID ${titleId}.', files: [XFile(out.path)]));
+      _notice('PS4 PKG built, saved, and ready to share.');
+    } catch (error) { _notice('Online PKG build failed: $error'); }
+    finally { if (mounted) setState(() => _busy = false); }
   }
-
   Future<void> _buildOfflinePkg() async {
     await _persist();
     final missing = <String>[];
@@ -227,43 +278,12 @@ class _BuilderHomeState extends State<BuilderHome> {
   Future<void> _exportProject() async {
     setState(() => _busy = true);
     try {
-      await _persist();
-      final archive = Archive();
-      final manifest = <String, dynamic>{
-        'format': 'ps4-theme-builder-project',
-        'schemaVersion': 1,
-        'themeName': _nameController.text.trim(),
-        'createdAt': DateTime.now().toUtc().toIso8601String(),
-        'assets': <String, String>{},
-        'notice': 'Editable project archive; not an installable PS4 PKG.',
-      };
-      for (final entry in _assets.entries) {
-        final file = File(entry.value);
-        if (!await file.exists()) continue;
-        final bytes = await file.readAsBytes();
-        final name = 'assets/${entry.key.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}_${file.uri.pathSegments.last.split('.').last}';
-        archive.addFile(ArchiveFile(name, bytes.length, bytes));
-        (manifest['assets'] as Map<String, String>)[entry.key] = name;
-      }
-      final jsonBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
-      archive.addFile(ArchiveFile('project.json', jsonBytes.length, jsonBytes));
-      final zipped = ZipEncoder().encode(archive);
-      final root = await getApplicationDocumentsDirectory();
-      final out = File('${root.path}/${_safeProjectName()}_project.zip');
-      await out.writeAsBytes(zipped, flush: true);
-      await SharePlus.instance.share(ShareParams(
-        title: 'Export ${_nameController.text}',
-        text: 'Editable BLACK//GRAPHITE Theme Studio project archive. This is not a PS4 PKG.',
-        files: [XFile(out.path)],
-      ));
+      final out = await _createProjectArchiveFile();
+      await SharePlus.instance.share(ShareParams(title: 'Export ${_nameController.text}', text: 'Editable BLACK//GRAPHITE project archive. This is not a PS4 PKG.', files: [XFile(out.path)]));
       _notice('Project archive created.');
-    } catch (error) {
-      _notice('Export failed: $error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    } catch (error) { _notice('Export failed: $error'); }
+    finally { if (mounted) setState(() => _busy = false); }
   }
-
   String _safeProjectName() {
     final value = _nameController.text.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     return value.isEmpty ? 'my_theme' : value;
@@ -274,6 +294,8 @@ class _BuilderHomeState extends State<BuilderHome> {
 
   @override
   void dispose() {
+    _titleIdController.dispose();
+    _nameController.dispose();
     _audio.dispose();
     _nameController.dispose();
     super.dispose();
@@ -464,15 +486,17 @@ class _BuilderHomeState extends State<BuilderHome> {
       const SizedBox(height: 16),
       Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ONLINE PKG BUILD', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      TextField(controller: _titleIdController, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'PS4 Title ID (e.g. CUSA12345)')),
         const SizedBox(height: 8),
-        const Text('Set the URL for your future build server. The server-side PS4 packaging API still needs to be deployed.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        const Text('Connects to the repository build API. The server must run on Windows with the required PS4 packaging tools installed.', style: TextStyle(color: Colors.white70, fontSize: 11)),
         OutlinedButton.icon(onPressed: _configureBuildServer, icon: const Icon(Icons.settings_ethernet), label: const Text('Configure server')),
         SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _buildOnlinePkg, icon: const Icon(Icons.cloud_upload_outlined), label: const Text('Build PKG online'))),
       ]))),
       Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('OFFLINE PKG BUILD', style: TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const Text('Runs local asset checks. A native Android PS4 PKG engine is not integrated yet, so this does not create a package.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        const Text('Runs local asset checks. Runs local asset checks only. Native Android PS4 PKG packaging is not available yet.', style: TextStyle(color: Colors.white70, fontSize: 11)),
         SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _buildOfflinePkg, icon: const Icon(Icons.offline_bolt_outlined), label: const Text('Run offline checks'))),
       ]))),
       const SizedBox(height: 12),
