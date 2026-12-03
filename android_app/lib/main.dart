@@ -371,7 +371,7 @@ class _OrbitHomeState extends State<OrbitHome> {
         const SizedBox(height: 12), Wrap(spacing: 8, runSpacing: 8, children: [
           FilledButton.icon(onPressed: busy ? null : _importAssets, icon: const Icon(Icons.add_photo_alternate), label: const Text('IMPORT')),
           OutlinedButton.icon(onPressed: busy ? null : _backup, icon: const Icon(Icons.archive), label: const Text('BACKUP')),
-          OutlinedButton.icon(onPressed: () => setState(() => tab = 2), icon: const Icon(Icons.preview), label: const Text('PREVIEW'))]) ])),
+          OutlinedButton.icon(onPressed: () => setState(() => tab = 3), icon: const Icon(Icons.preview), label: const Text('PREVIEW'))]) ])),
       if (images.isNotEmpty) SizedBox(height: 145, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12),
         children: images.map((a) => Padding(padding: const EdgeInsets.only(right: 10),
           child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File('${root!.path}/${active!.id}/assets/${a['file']}'), width: 220, fit: BoxFit.cover)))).toList())),
