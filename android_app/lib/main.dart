@@ -193,6 +193,37 @@ class _BuilderHomeState extends State<BuilderHome> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _configureBuildServer() async {
+    final prefs = await SharedPreferences.getInstance();
+    final c = TextEditingController(text: prefs.getString('pkg_build_server_url') ?? '');
+    final value = await showDialog<String>(context: context, builder: (d) => AlertDialog(
+      title: const Text('Online PKG build server'),
+      content: TextField(controller: c, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'HTTPS server URL')),
+      actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Save'))],
+    ));
+    c.dispose();
+    if (value == null) return;
+    final uri = Uri.tryParse(value.trim());
+    if (value.trim().isNotEmpty && (uri == null || !uri.hasAuthority || (uri.scheme != 'https' && !(uri.scheme == 'http' && (uri.host == 'localhost' || uri.host == '10.0.2.2'))))) { _notice('Use an HTTPS URL. HTTP is allowed only for local testing.'); return; }
+    await prefs.setString('pkg_build_server_url', value.trim());
+    _notice('Build server URL saved.');
+  }
+
+  Future<void> _buildOnlinePkg() async {
+    final prefs = await SharedPreferences.getInstance();
+    final server = prefs.getString('pkg_build_server_url') ?? '';
+    if (server.isEmpty) { await _configureBuildServer(); return; }
+    _notice('The app is ready for a build-service connection, but the server API is not deployed yet. No PKG was created.');
+  }
+
+  Future<void> _buildOfflinePkg() async {
+    await _persist();
+    final missing = <String>[];
+    if (!_assets.containsKey('Home background')) missing.add('Home background');
+    if (!_assets.containsKey('Theme thumbnail')) missing.add('Theme thumbnail');
+    if (missing.isNotEmpty) { _notice('Missing assets: ' + missing.join(', ')); return; }
+    _notice('Offline asset checks passed. An Android-compatible PS4 PKG engine is not integrated yet, so no PKG was created.');
+  }
   Future<void> _exportProject() async {
     setState(() => _busy = true);
     try {
