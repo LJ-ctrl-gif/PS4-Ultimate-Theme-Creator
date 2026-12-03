@@ -67,11 +67,24 @@ class OrbitProject {
   String name;
   final String createdAt;
   List<Map<String, String>> assets;
-  Map<String, dynamic> toJson() => {'schema': 1, 'id': id, 'name': name, 'createdAt': createdAt, 'assets': assets};
+  Map<String, String> slots;
+
+  Map<String, dynamic> toJson() => {
+    'schema': 2,
+    'id': id,
+    'name': name,
+    'createdAt': createdAt,
+    'assets': assets,
+    'slots': slots,
+  };
+
   factory OrbitProject.fromJson(Map<String, dynamic> j) => OrbitProject(
-    id: j['id'] as String, name: j['name'] as String, createdAt: j['createdAt'] as String,
+    id: j['id'] as String,
+    name: j['name'] as String,
+    createdAt: j['createdAt'] as String,
     assets: (j['assets'] as List? ?? []).map((e) => Map<String, String>.from(e as Map)).toList(),
-    slots: Map<String, String>.from(j['slots'] as Map? ?? {}));
+    slots: Map<String, String>.from(j['slots'] as Map? ?? {}),
+  );
 }
 
 class OrbitHome extends StatefulWidget {
