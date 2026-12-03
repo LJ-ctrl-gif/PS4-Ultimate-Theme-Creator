@@ -8,10 +8,15 @@ else keeps working.
 from __future__ import annotations
 
 import json
+import os
+import secrets
 import time
+import zipfile
+from io import BytesIO
+from pathlib import PurePosixPath
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -1045,6 +1050,148 @@ def package_download(job_id: str) -> FileResponse:
         raise HTTPException(404, "That .pkg is no longer available. Build it again.")
     return FileResponse(path, media_type="application/octet-stream", filename=name)
 
+
+
+# --- Android companion PKG build -----------------------------------------
+
+@app.post("/api/android/pkg-build")
+async def android_pkg_build(
+    request: Request,
+    project: UploadFile = File(...),
+    themeName: str = Form("BLACK//GRAPHITE"),
+    titleId: str = Form("CUSA00000"),
+    build_token: str = Form(""),
+) -> FileResponse:
+    """Builds an Android companion project ZIP with this host's PS4 toolchain.
+
+    Run this API on a trusted Windows host with the required Fake PKG Tools
+    and media dependencies installed. Set ANDROID_PKG_BUILD_TOKEN before
+    exposing the service to a network; the matching client sends it in the
+    X-Build-Token header (form fallback is retained for simple clients).
+    """
+    expected_token = os.environ.get("ANDROID_PKG_BUILD_TOKEN", "")
+    supplied_token = request.headers.get("x-build-token", "") or build_token
+    if expected_token and not secrets.compare_digest(supplied_token, expected_token):
+        raise HTTPException(401, "Invalid build service token.")
+    if os.name != "nt":
+        raise HTTPException(503, "The current PS4 packaging toolchain requires a Windows build host.")
+    if not pkg.tools_available():
+        raise HTTPException(503, "PS4 packaging tools are not installed on this build host.")
+    data = await _read_upload(project, {".zip"})
+    try:
+        with zipfile.ZipFile(BytesIO(data)) as archive:
+            entries = archive.infolist()
+            if len(entries) > 80:
+                raise HTTPException(413, "Project archive contains too many files.")
+            total = sum(item.file_size for item in entries)
+            if total > MAX_UPLOAD_BYTES:
+                raise HTTPException(413, "Uncompressed project exceeds the upload limit.")
+            names = {item.filename for item in entries if not item.is_dir()}
+            if "project.json" not in names:
+                raise HTTPException(422, "Project archive is missing project.json.")
+            manifest = json.loads(archive.read("project.json").decode("utf-8"))
+            if manifest.get("format") != "ps4-theme-builder-project":
+                raise HTTPException(422, "Unsupported Android project format.")
+            assets = manifest.get("assets")
+            if not isinstance(assets, dict):
+                raise HTTPException(422, "Project manifest assets must be an object.")
+            blobs = {}
+            for slot, member in assets.items():
+                if not isinstance(member, str):
+                    raise HTTPException(422, "Invalid asset path in project manifest.")
+                safe = PurePosixPath(member)
+                if safe.is_absolute() or ".." in safe.parts or member not in names:
+                    raise HTTPException(422, f"Unsafe or missing asset path for {slot}.")
+                blobs[str(slot)] = (safe.name, archive.read(member))
+    except zipfile.BadZipFile as exc:
+        raise HTTPException(422, "Uploaded project is not a valid ZIP archive.") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(422, "Project manifest is not valid UTF-8 JSON.") from exc
+
+    image_map = {
+        "Home background": "home",
+        "Top menu background": "function",
+        "Theme thumbnail": "preview",
+        "Home icon": "icon0",
+        "Library icon": "ct:library",
+        "Settings icon": "fn:setting",
+    }
+    audio_map = {
+        "Background / Menu": "bgm",
+        "Navigation": "se_cursor",
+        "Confirm": "se_decide",
+        "Exit / Cancel": "se_cancel",
+    }
+    slot_jobs = {}
+    for label, slot_id in image_map.items():
+        item = blobs.get(label)
+        if not item:
+            continue
+        filename, blob = item
+        suffix = Path(filename).suffix.lower()
+        if suffix not in IMAGE_EXTS:
+            raise HTTPException(415, f"{label} must be an image file.")
+        job = jobs.create("slot", filename, blob)
+        slot_jobs[slot_id] = job.id
+    if "home" not in slot_jobs:
+        raise HTTPException(400, "Home background is required to build a PS4 theme.")
+
+    audio_job = ""
+    sfx_jobs = {}
+    for label, slot_id in audio_map.items():
+        item = blobs.get(label)
+        if not item:
+            continue
+        filename, blob = item
+        job = jobs.create("audio", filename, blob)
+        job.meta["slot"] = slot_id
+        job.save()
+        spec = AUDIO_SLOTS[slot_id]
+        _procesar_audio(job, spec, 0.0)
+        if slot_id == "bgm":
+            audio_job = job.id
+        else:
+            sfx_jobs[slot_id] = job.id
+
+    clean_title = (themeName or "BLACK//GRAPHITE").strip()[:128]
+    clean_title_id = (titleId or "").strip().upper()
+    if not pkg.TITLE_ID_RE.fullmatch(clean_title_id):
+        raise HTTPException(422, "Title ID must contain four letters followed by five digits, e.g. CUSA12345.")
+    content_id = pkg.default_content_id(clean_title_id, clean_title)
+    try:
+        meta = pkg.PackageMeta(
+            title=clean_title, title_id=clean_title_id, content_id=content_id,
+            category="ac", passcode=PKG_DEFAULTS["passcode"], mode="theme",
+            bgm_loudness=jobs.load("audio", audio_job).meta.get("loudness") if audio_job else None,
+        )
+        meta.validate()
+    except pkg.PackageError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    build_job = jobs.create("package", "android-project.zip", b"\\0")
+    work_dir = build_job.root / "build"
+    content_dir = work_dir / "content"
+    content_dir.mkdir(parents=True, exist_ok=True)
+    theme_settings = {
+        "label": clean_title, "themecolor": 0,
+        "fontcolor": theme_xml.DEFAULTS["fontcolor"],
+        "fontshadowcolor": theme_xml.DEFAULTS["fontshadowcolor"],
+        "focuscolor": theme_xml.DEFAULTS["focuscolor"],
+    }
+    try:
+        _collect_theme_assets(
+            _resolve_slot_jobs(slot_jobs), theme_settings, content_dir,
+            audio_job=audio_job, sfx_jobs=sfx_jobs,
+        )
+        pkg_path, _log = pkg.build_package(work_dir, content_dir, meta)
+    except (pkg.PackageError, theme_xml.ThemeXmlError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    build_job.meta["pkg"] = pkg_path.name
+    build_job.save()
+    return FileResponse(
+        pkg_path, media_type="application/octet-stream", filename=pkg_path.name,
+        headers={"X-PS4-PKG-Title-ID": clean_title_id},
+    )
 
 # --- Interface ------------------------------------------------------------
 

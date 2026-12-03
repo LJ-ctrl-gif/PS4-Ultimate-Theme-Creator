@@ -76,7 +76,7 @@ tools/
    └─ libatrac9.dll       ← required
 ```
 
-**The app runs without any of this.** On startup it checks what is present,
+**The app runs without any of this. The Android companion can send a project ZIP to the authenticated online build endpoint when hosted on a Windows machine with the required tools; see [Android Online Build Service](docs/android-online-build.md).** On startup it checks what is present,
 disables the *Package* tab if the tools are missing and carries on — you can
 still build every asset and export the animated scene `.zip`. The status pills
 in the top-right corner tell you what was detected.

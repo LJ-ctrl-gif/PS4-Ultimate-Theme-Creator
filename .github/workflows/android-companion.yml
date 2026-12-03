@@ -1,7 +1,7 @@
 name: PS4 Theme Builder Android APK
 on:
   push:
-    branches: [main, feature/android-audio-controls]
+    branches: [main, feature/android-audio-controls, feature/black-graphite-dynamic]
     paths:
       - 'android_app/**'
       - '.github/workflows/android-companion.yml'
@@ -22,6 +22,17 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create --project-name ps4_theme_builder --org com.ljctrl.ps4theme --platforms=android .
+      - name: Enable network access for online PKG builds
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('android/app/src/main/AndroidManifest.xml')
+          text = path.read_text(encoding='utf-8')
+          permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
+          if 'android.permission.INTERNET' not in text:
+              text = text.replace('    <application', permission + '    <application', 1)
+              path.write_text(text, encoding='utf-8')
+          PY
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze
