@@ -113,7 +113,12 @@ class _BuilderHomeState extends State<BuilderHome> {
       final decoded = jsonDecode(saved) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
         final file = File(entry.value as String);
-        if (await file.exists()) _assets[entry.key] = file.path;
+        if (await file.exists()) {
+          _assets[entry.key] = file.path;
+          if (imageSlots.containsKey(entry.key)) {
+            _imageData[entry.key] = await file.readAsBytes();
+          }
+        }
       }
     }
     if (mounted) setState(() {});
@@ -491,6 +496,8 @@ class _BuilderHomeState extends State<BuilderHome> {
         children: [
           _sectionTitle('Preview & export', 'Review your project and save an editable archive.'),
           const SizedBox(height: 18),
+          _offlinePreview(),
+          const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
@@ -522,6 +529,105 @@ class _BuilderHomeState extends State<BuilderHome> {
             style: FilledButton.styleFrom(backgroundColor: blue, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(52)),
           ),
         ],
+      );
+
+  Widget _offlinePreview() {
+    final wallpaper = _assets['Home background'];
+    final imageFile = wallpaper == null ? null : File(wallpaper);
+    final hasWallpaper = imageFile != null && imageFile.existsSync();
+    return Container(
+      height: 250,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFF171A20),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: blue.withValues(alpha: .45)),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (hasWallpaper)
+            Image.file(imageFile, fit: BoxFit.cover)
+          else
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF343A43), Color(0xFF08090B), Color(0xFF1B2028)],
+                ),
+              ),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.black54, Colors.black12, Colors.black87],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Text('BLACK//GRAPHITE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                    Spacer(),
+                    Icon(Icons.wifi, size: 13),
+                    SizedBox(width: 7),
+                    Icon(Icons.battery_full, size: 14),
+                  ],
+                ),
+                const Spacer(),
+                const Text('Welcome back', style: TextStyle(fontSize: 10, color: Colors.white70)),
+                const SizedBox(height: 3),
+                Text(_nameController.text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 13),
+                SizedBox(
+                  height: 76,
+                  child: Row(
+                    children: [
+                      _previewTile(Icons.sports_esports, 'GAMES', selected: true),
+                      const SizedBox(width: 8),
+                      _previewTile(Icons.photo_library_outlined, 'GALLERY'),
+                      const SizedBox(width: 8),
+                      _previewTile(Icons.settings_outlined, 'SETTINGS'),
+                      const SizedBox(width: 8),
+                      _previewTile(Icons.folder_open, 'LIBRARY'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text('OFFLINE THEME PREVIEW • CONCEPT ONLY', style: TextStyle(fontSize: 8, color: Colors.white70, letterSpacing: 1.1)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewTile(IconData icon, String label, {bool selected = false}) => Expanded(
+        child: Container(
+          height: 72,
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFBFC5CE).withValues(alpha: .28) : Colors.black.withValues(alpha: .42),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: selected ? blue : Colors.white24, width: selected ? 1.4 : .7),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 23, color: selected ? Colors.white : const Color(0xFFD0D4DA)),
+              const SizedBox(height: 5),
+              Text(label, maxLines: 1, style: const TextStyle(fontSize: 7, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
       );
 
   Widget _summaryRow(String label, String value) => Padding(
