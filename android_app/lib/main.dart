@@ -6,7 +6,6 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -516,11 +515,11 @@ class _BuilderHomeState extends State<BuilderHome> {
     children: [
       _sectionTitle('Preview & build', 'Choose an online or offline packaging workflow.'),
       const SizedBox(height:18), _offlinePreview(), const SizedBox(height:18),
-      _sectionTitle('PS4 PKG builder', 'Build using your server, or run local checks.'),
+      _sectionTitle('PS4 PKG builder', 'Online service setup and offline source checks.'),
       Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('ONLINE PKG BUILD',style:TextStyle(fontWeight:FontWeight.w800)),
         const SizedBox(height:8),
-        const Text('Uploads the source project to POST /api/android/pkg-build. Your server must have a compatible PS4 theme packaging toolchain and return a real PKG.',style:TextStyle(color:Colors.white70,fontSize:11,height:1.5)),
+        const Text('Build-service connection point. The app currently saves your server URL, but the backend upload route is not deployed yet.',style:TextStyle(color:Colors.white70,fontSize:11,height:1.5)),
         OutlinedButton.icon(onPressed:_busy?null:_configureBuildServer,icon:const Icon(Icons.settings_ethernet),label:const Text('Configure build server')),
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_busy?null:_buildOnlinePkg,icon:const Icon(Icons.cloud_upload_outlined),label:const Text('Build PKG online'),style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:Colors.black))),
       ]))),
