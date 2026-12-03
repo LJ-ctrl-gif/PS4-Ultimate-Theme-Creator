@@ -458,43 +458,29 @@ class _BuilderHomeState extends State<BuilderHome> {
   }
 
   Widget _exportPage() => ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          _sectionTitle('Preview & export', 'Review your project and save an editable archive.'),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('PROJECT SUMMARY', style: TextStyle(color: blue, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-              const SizedBox(height: 10),
-              Text(_nameController.text, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              _summaryRow('Image assets', '$_imageCount / ${imageSlots.length}'),
-              _summaryRow('Audio assets', '$_audioCount / ${audioSlots.length}'),
-              _summaryRow('Project archive', 'Ready to export'),
-            ]),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFF302817), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF80612A))),
-            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.info_outline, color: Color(0xFFFFC66D)),
-              SizedBox(width: 10),
-              Expanded(child: Text('This beta exports an editable ZIP project only. It does not create an installable PS4 PKG. PS4 packaging requires the compatible authorized toolchain and a separate tested build environment.', style: TextStyle(color: Color(0xFFFFDCA0), fontSize: 11, height: 1.5))),
-            ]),
-          ),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _busy ? null : _exportProject,
-            icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.archive_outlined),
-            label: Text(_busy ? 'Preparing archive…' : 'Export editable project ZIP'),
-            style: FilledButton.styleFrom(backgroundColor: blue, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(52)),
-          ),
-        ],
-      );
-
+    padding: const EdgeInsets.all(18),
+    children: [
+      _sectionTitle('Preview & export', 'Build modes and project backup.'),
+      const SizedBox(height: 16),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ONLINE PKG BUILD', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        const Text('Set the URL for your future build server. The server-side PS4 packaging API still needs to be deployed.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        OutlinedButton.icon(onPressed: _configureBuildServer, icon: const Icon(Icons.settings_ethernet), label: const Text('Configure server')),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _buildOnlinePkg, icon: const Icon(Icons.cloud_upload_outlined), label: const Text('Build PKG online'))),
+      ]))),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('OFFLINE PKG BUILD', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        const Text('Runs local asset checks. A native Android PS4 PKG engine is not integrated yet, so this does not create a package.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _buildOfflinePkg, icon: const Icon(Icons.offline_bolt_outlined), label: const Text('Run offline checks'))),
+      ]))),
+      const SizedBox(height: 12),
+      FilledButton.icon(onPressed: _busy ? null : _exportProject, icon: const Icon(Icons.archive_outlined), label: const Text('Export editable project ZIP')),
+      const SizedBox(height: 10),
+      const Text('A ZIP is a project backup, not an installable PS4 PKG. Real package creation requires the online build service or a tested Android-compatible packaging engine.', style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.5)),
+    ],
+  );
   Widget _summaryRow(String label, String value) => Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(children: [
