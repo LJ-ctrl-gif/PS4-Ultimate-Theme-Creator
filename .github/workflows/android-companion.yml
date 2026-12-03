@@ -1,7 +1,7 @@
 name: PS4 Theme Builder Android APK
 on:
   push:
-    branches: [main, feature/android-audio-controls]
+    branches: [main, feature/android-audio-controls, feature/black-graphite-dynamic]
     paths:
       - 'android_app/**'
       - '.github/workflows/android-companion.yml'
