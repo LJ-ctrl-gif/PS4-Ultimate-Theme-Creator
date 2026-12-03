@@ -297,7 +297,6 @@ class _BuilderHomeState extends State<BuilderHome> {
     _titleIdController.dispose();
     _nameController.dispose();
     _audio.dispose();
-    _nameController.dispose();
     super.dispose();
   }
 
